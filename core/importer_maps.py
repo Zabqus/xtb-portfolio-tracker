@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-OVERRIDES_PATH = PROJECT_ROOT / "ticker_overrides.json"
+from core.paths import data_path
+
+OVERRIDES_PATH = data_path("ticker_overrides.json")
 
 # Ręczne mapowania popularnych ETF-ów / spółek GPW (gdy brak sufiksu .PL/.US/.UK).
 TICKER_MAP: dict[str, str] = {

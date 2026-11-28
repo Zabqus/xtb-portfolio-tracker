@@ -1,0 +1,20 @@
+# Stack dla Dockge / docker compose.
+# Postaw go tak:
+#   1. Wrzuć repo na serwer (git clone) do katalogu stacka Dockge.
+#   2. W Dockge: "Compose" -> wskaż ten plik -> Deploy (zbuduje obraz lokalnie).
+# Dane użytkownika (JSON) trzymane są w ./appdata obok stacka i przeżywają
+# restart oraz przebudowę kontenera.
+services:
+  xtb-portfolio-tracker:
+    build: .
+    image: xtb-portfolio-tracker:latest
+    container_name: xtb-portfolio-tracker
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - XTB_DATA_DIR=/data
+      # Strefa czasowa (dla dat/kalendarza) — dostosuj w razie potrzeby
+      - TZ=Europe/Warsaw
+    volumes:
+      - ./appdata:/data

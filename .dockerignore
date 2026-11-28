@@ -1,0 +1,41 @@
+# Git / IDE / narzędzia dev
+.git
+.github
+.idea
+.vscode
+.claude
+
+# Python – cache i środowiska
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Testy i narzędzia CI (niepotrzebne w obrazie produkcyjnym)
+tests/
+scripts/
+
+# Lokalne dane użytkownika (trafiają do wolumenu /data, nie do obrazu)
+*.json
+appdata/
+
+# Lokalne eksporty XTB i przykładowe arkusze
+*.xlsx
+import_xtb.xlsx
+test_export.xlsx
+
+# Czcionka PDF pobierana w runtime
+assets/fonts/DejaVuSans.ttf
+
+# Uruchamianie lokalne / Docker meta
+uruchom.bat
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# System
+.DS_Store
+Thumbs.db

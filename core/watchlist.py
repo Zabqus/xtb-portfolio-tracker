@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -17,9 +16,9 @@ from core.benchmark import normalize_to_index
 from core.history import PERIOD_OPTIONS, fetch_price_history
 from core.importer_maps import map_ticker_to_yahoo
 from core.market_data import fetch_last_prices
+from core.paths import data_path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-WATCHLIST_PATH = PROJECT_ROOT / "watchlist.json"
+WATCHLIST_PATH = data_path("watchlist.json")
 
 WATCHLIST_PERIOD_MAP: dict[str, str] = {
     "1M": "1mo",

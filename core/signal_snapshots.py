@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SIGNAL_SNAPSHOTS_PATH = PROJECT_ROOT / "signal_snapshots.json"
+from core.paths import data_path
+
+SIGNAL_SNAPSHOTS_PATH = data_path("signal_snapshots.json")
 
 
 def load_signal_snapshots() -> list[dict]:

@@ -39,6 +39,7 @@ xtb_portfolio_tracker/
 │   ├── ike_ikze.py
 │   ├── allocation.py, rebalance.py, alerts.py, watchlist.py
 │   ├── snapshots.py, preferences.py, goals.py
+│   ├── paths.py                 # Katalog danych użytkownika (XTB_DATA_DIR)
 │   ├── technicals.py, timing_score.py, cost_basis.py
 │   ├── timeline.py, transactions.py, closed_analysis.py
 │   ├── pdf_report.py, excel_export.py
@@ -58,6 +59,9 @@ xtb_portfolio_tracker/
 ├── assets/fonts/                # PDF font (downloaded on first report)
 ├── .streamlit/config.toml       # Streamlit theme
 ├── .github/workflows/ci.yml     # GitHub Actions (Python 3.11 / 3.12)
+├── Dockerfile                   # Obraz produkcyjny (Streamlit)
+├── docker-compose.yml           # Stack dla Dockge / docker compose
+├── .dockerignore
 └── requirements.txt
 ```
 
@@ -79,6 +83,39 @@ On Windows you can also use a local `uruchom.bat` (not in the repository — cre
 yourself or copy it from the docs below).
 
 Open **http://localhost:8501** → upload the XTB export in the sidebar → browse the pages.
+
+## Docker / Dockge (self-hosted server)
+
+The app is containerized so it can run permanently on a server (e.g. via
+[Dockge](https://github.com/louislam/dockge)) with `restart: unless-stopped`.
+
+User data (the local JSON files) is written to `XTB_DATA_DIR` (default `/data`
+in the container) and mounted to `./appdata` next to the stack, so it survives
+restarts and image rebuilds. Without that env var the app behaves exactly as
+before and writes next to the code.
+
+**Build and run with Docker Compose:**
+
+```bash
+git clone https://github.com/Zabqus/xtb-portfolio-tracker.git
+cd xtb-portfolio-tracker
+docker compose up -d --build
+```
+
+**In Dockge:** clone the repo into the Dockge stacks directory (or create a new
+stack and paste `docker-compose.yml`), then **Deploy** — Dockge builds the image
+locally and starts the container. Edit `TZ` in the compose file if needed.
+
+Open **http://SERVER_IP:8501**, upload the XTB export in the sidebar, and browse.
+The uploaded Excel file is kept in session memory (not on disk), so after a
+container restart just re-upload it; all preferences, watchlist, snapshots, tags
+and tax ledgers persist in `./appdata`.
+
+To update: `git pull` then `docker compose up -d --build` (or **Update** in Dockge).
+
+> PDF export downloads a font on first use; if a report fails in the container,
+> it is usually the `kaleido` chart renderer missing a system library — Excel
+> export and all other features work regardless.
 
 ## Features
 
