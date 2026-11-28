@@ -9,7 +9,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+from core.paths import data_path
 
 BACKUP_FILENAMES: tuple[str, ...] = (
     "watchlist.json",
@@ -26,7 +26,7 @@ BACKUP_FILENAMES: tuple[str, ...] = (
 
 
 def list_existing_pref_files() -> list[Path]:
-    return [PROJECT_ROOT / name for name in BACKUP_FILENAMES if (PROJECT_ROOT / name).exists()]
+    return [data_path(name) for name in BACKUP_FILENAMES if data_path(name).exists()]
 
 
 def export_prefs_zip() -> bytes:
@@ -61,7 +61,7 @@ def import_prefs_zip(data: bytes, *, overwrite: bool = True) -> list[str]:
             name = Path(info.filename).name
             if name not in allowed or info.is_dir():
                 continue
-            target = PROJECT_ROOT / name
+            target = data_path(name)
             if target.exists() and not overwrite:
                 continue
             target.write_bytes(zf.read(info))

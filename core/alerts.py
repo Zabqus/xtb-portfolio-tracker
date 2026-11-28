@@ -8,11 +8,12 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from io import StringIO
-from pathlib import Path
 
 import pandas as pd
 
-PRICE_ALERTS_FILE = Path("price_alerts.json")
+from core.paths import data_path
+
+PRICE_ALERTS_FILE = data_path("price_alerts.json")
 
 
 @dataclass

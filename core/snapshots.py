@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOTS_PATH = PROJECT_ROOT / "snapshots.json"
+from core.paths import data_path
+
+SNAPSHOTS_PATH = data_path("snapshots.json")
 
 
 def load_snapshots() -> list[dict]:

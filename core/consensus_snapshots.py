@@ -6,14 +6,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
-
 import pandas as pd
 
 from core.analyst_consensus import normalize_rating_key, rating_bucket
+from core.paths import data_path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CONSENSUS_SNAPSHOTS_PATH = PROJECT_ROOT / "consensus_snapshots.json"
+CONSENSUS_SNAPSHOTS_PATH = data_path("consensus_snapshots.json")
 
 
 def load_consensus_snapshots() -> list[dict]:

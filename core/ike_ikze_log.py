@@ -7,15 +7,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from core.ike_ikze import IKE_LIMIT_2025, IKZE_LIMIT_2025
+from core.paths import data_path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-LOG_PATH = PROJECT_ROOT / "ike_ikze_contributions.json"
+LOG_PATH = data_path("ike_ikze_contributions.json")
 ACCOUNT_TYPES = ("IKE", "IKZE")
 
 

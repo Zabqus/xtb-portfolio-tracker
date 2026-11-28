@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-PREFERENCES_PATH = PROJECT_ROOT / "user_preferences.json"
+from core.paths import data_path
+
+PREFERENCES_PATH = data_path("user_preferences.json")
 
 
 def load_preferences() -> dict[str, Any]:

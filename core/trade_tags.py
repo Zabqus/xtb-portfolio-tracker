@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-TRADE_TAGS_PATH = PROJECT_ROOT / "trade_tags.json"
+from core.paths import data_path
+
+TRADE_TAGS_PATH = data_path("trade_tags.json")
 
 DEFAULT_ENTRY_TAG = "other"
 DEFAULT_EXIT_TAG = "other"

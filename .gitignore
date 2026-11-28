@@ -49,6 +49,9 @@ import_xtb.xlsx
 # Lokalny skrót uruchomienia (Windows)
 uruchom.bat
 
+# Katalog danych użytkownika z kontenera Docker (wolumen /data)
+appdata/
+
 # System / edytor
 .DS_Store
 Thumbs.db

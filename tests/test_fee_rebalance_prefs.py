@@ -61,9 +61,9 @@ def test_suggest_ticker_orders():
 
 
 def test_prefs_backup_roundtrip(tmp_path, monkeypatch):
-    import core.prefs_backup as pb
+    import core.paths as paths
 
-    monkeypatch.setattr(pb, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
     sample = tmp_path / "watchlist.json"
     sample.write_text('{"items":[]}\n', encoding="utf-8")
     data = export_prefs_zip()

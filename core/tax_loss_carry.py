@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CARRY_PATH = PROJECT_ROOT / "tax_loss_carry.json"
+from core.paths import data_path
+
+CARRY_PATH = data_path("tax_loss_carry.json")
 MAX_CARRY_YEARS = 5
 MAX_ANNUAL_FRACTION = 0.50
 
