@@ -47,15 +47,13 @@ def _resolve_currency(report) -> str:
 
 
 def _build_report():
-    """Odtwarza raport XTB z zapisanego uploadu, albo None."""
-    primary, secondary, _multi = load_uploads()
-    if primary is None:
+    """Odtwarza raport XTB z zapisanych uploadów (1..N kont), albo None."""
+    uploads, _multi = load_uploads()
+    if not uploads:
         return None
 
     reports = []
-    for uploaded in (primary, secondary):
-        if uploaded is None:
-            continue
+    for uploaded in uploads:
         uploaded.seek(0)
         reports.append(parse_xtb_report(uploaded, uploaded.name))
 
