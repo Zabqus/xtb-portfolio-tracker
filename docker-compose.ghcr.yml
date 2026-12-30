@@ -1,0 +1,21 @@
+# Stack dla Dockge z GOTOWYM obrazem z GHCR (bez budowania na serwerze).
+# Użyj tego wariantu w Dockge: "+ Compose" -> wklej ten plik -> Deploy.
+# Obraz buduje i publikuje workflow .github/workflows/docker-image.yml.
+#
+# Rollback: podmień tag :latest na konkretny, np. :sha-abc1234 lub :v1.0.0,
+# i kliknij Update/Deploy.
+#
+# Repo prywatne na GHCR? Raz na serwerze: docker login ghcr.io (patrz README).
+services:
+  xtb-portfolio-tracker:
+    image: ghcr.io/zabqus/xtb-portfolio-tracker:latest
+    container_name: xtb-portfolio-tracker
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - XTB_DATA_DIR=/data
+      # Strefa czasowa (dla dat/kalendarza) — dostosuj w razie potrzeby
+      - TZ=Europe/Warsaw
+    volumes:
+      - ./appdata:/data
