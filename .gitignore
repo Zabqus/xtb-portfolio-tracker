@@ -52,6 +52,9 @@ uruchom.bat
 # Katalog danych użytkownika z kontenera Docker (wolumen /data)
 appdata/
 
+# Zapisany ostatni upload XTB (bajty eksportu) — lokalnie bez XTB_DATA_DIR
+last_upload/
+
 # System / edytor
 .DS_Store
 Thumbs.db
