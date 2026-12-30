@@ -18,3 +18,24 @@ services:
       - TZ=Europe/Warsaw
     volumes:
       - ./appdata:/data
+
+  # Automatyczne snapshoty w tle — ten sam obraz, inna komenda.
+  scheduler:
+    image: xtb-portfolio-tracker:latest   # obraz zbudowany przez usługę wyżej
+    container_name: xtb-portfolio-scheduler
+    restart: unless-stopped
+    depends_on:
+      - xtb-portfolio-tracker
+    command: ["python", "-m", "jobs.scheduler"]
+    # Obraz ma healthcheck Streamlita (port 8501); scheduler go nie uruchamia.
+    healthcheck:
+      disable: true
+    environment:
+      - XTB_DATA_DIR=/data
+      - TZ=Europe/Warsaw
+      - SNAPSHOT_HOUR=22
+      # - SNAPSHOT_MINUTE=0
+      # - SNAPSHOT_CURRENCY=PLN
+      # - SNAPSHOT_RUN_AT_START=true   # odkomentuj, by policzyć raz od razu po starcie
+    volumes:
+      - ./appdata:/data
