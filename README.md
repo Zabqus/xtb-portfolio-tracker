@@ -40,7 +40,7 @@ xtb_portfolio_tracker/
 │   ├── allocation.py, rebalance.py, alerts.py, watchlist.py
 │   ├── snapshots.py, preferences.py, goals.py
 │   ├── paths.py                 # Katalog danych użytkownika (XTB_DATA_DIR)
-│   ├── upload_store.py          # Trwały zapis ostatniego pliku XTB
+│   ├── upload_store.py          # Trwały zapis ostatnich plików XTB (1..N kont)
 │   ├── technicals.py, timing_score.py, cost_basis.py
 │   ├── timeline.py, transactions.py, closed_analysis.py
 │   ├── pdf_report.py, excel_export.py
@@ -160,10 +160,11 @@ docker compose up -d --build
 stack and paste `docker-compose.yml`), then **Deploy** — Dockge builds the image
 locally and starts the container. Edit `TZ` in the compose file if needed.
 
-Open **http://SERVER_IP:8501**, upload the XTB export in the sidebar, and browse.
-The last uploaded file is saved to `./appdata` and **auto-loaded after a restart**
-(clear it with **Zapomnij zapisany plik** in the sidebar); all preferences,
-watchlist, snapshots, tags and tax ledgers persist there too.
+Open **http://SERVER_IP:8501**, upload the XTB export(s) in the sidebar, and browse.
+The last upload (one file, or every account in multi-account mode) is saved to
+`./appdata` and **auto-loaded after a restart** (clear it with **Zapomnij zapisany
+plik** in the sidebar); all preferences, watchlist, snapshots, tags and tax
+ledgers persist there too.
 
 To update: `git pull` then `docker compose up -d --build` (or **Update** in Dockge).
 
@@ -178,9 +179,9 @@ records a **daily snapshot without anyone opening the app** — portfolio value
 (`snapshots.json`) and analyst consensus (`consensus_snapshots.json`) — so the
 history fills in on its own.
 
-It relies on the saved upload above: the scheduler reads the last XTB file from
-`./appdata`, so you upload once in the UI and it keeps working. With no saved
-file it simply does nothing.
+It relies on the saved upload above: the scheduler reads the last XTB file(s)
+from `./appdata` (all accounts in multi-account mode), so you upload once in the
+UI and it keeps working. With no saved file it simply does nothing.
 
 Config (environment variables on the `scheduler` service):
 
@@ -188,7 +189,7 @@ Config (environment variables on the `scheduler` service):
 |----------|---------|---------|
 | `SNAPSHOT_HOUR` | `22` | hour of day, 0–23, in the container `TZ` |
 | `SNAPSHOT_MINUTE` | `0` | minute, 0–59 |
-| `SNAPSHOT_CURRENCY` | account currency | snapshot currency, e.g. `PLN` |
+| `SNAPSHOT_CURRENCY` | account currency¹ | snapshot currency, e.g. `PLN` |
 | `SNAPSHOT_RUN_AT_START` | `false` | also run once right after the container starts |
 
 Trigger a run manually (e.g. to test it):
@@ -197,6 +198,9 @@ Trigger a run manually (e.g. to test it):
 docker compose exec scheduler python -m jobs.snapshot_job
 ```
 
+¹ In multi-account mode the default is the first of PLN/EUR/USD/GBP among the
+merged accounts.
+
 ## Features
 
 ### Getting started and data
@@ -204,7 +208,7 @@ docker compose exec scheduler python -m jobs.snapshot_job
 - **KPI dashboard** – home page with a wall of metrics (TWR, MWR, Sharpe, drawdown, alerts) and 30/90-day sparklines
 - **Multi-page** – data in `st.session_state` (file parsed once)
 - **Account currency** – auto-detect PLN/EUR; display in PLN / EUR / USD / GBP (Yahoo FX rates, 1h cache)
-- **Multi-account** – two XTB exports (e.g. PLN + EUR) → one net-worth view
+- **Multi-account** – any number of XTB exports (e.g. PLN + EUR + USD) → one net-worth view
 - **Light/dark theme** – sidebar toggle, preference stored in `user_preferences.json`
 - **Glossary** – concept search; works without an uploaded report
 
