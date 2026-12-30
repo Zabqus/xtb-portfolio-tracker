@@ -21,6 +21,7 @@ scripts/
 # Lokalne dane użytkownika (trafiają do wolumenu /data, nie do obrazu)
 *.json
 appdata/
+last_upload/
 
 # Lokalne eksporty XTB i przykładowe arkusze
 *.xlsx

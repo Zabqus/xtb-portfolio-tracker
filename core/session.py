@@ -16,6 +16,7 @@ from core.multi_account import MULTI_ACCOUNT_CURRENCY, merge_reports, merge_time
 from core.timeline import build_portfolio_timeline
 from core.trade_analytics import TradeAnalyticsSummary, compute_trade_analytics
 from core.transactions import parse_cash_operations_trades
+from core.upload_store import load_uploads, save_uploads
 from core.watchlist import (
     WatchlistEntry,
     is_in_portfolio,
@@ -95,9 +96,15 @@ def process_upload(uploaded_file) -> bool:
 def process_uploads(
     uploaded_primary,
     uploaded_secondary=None,
+    *,
+    persist: bool = True,
 ) -> bool:
     """
     Parsuje jeden lub dwa eksporty XTB. Dwa pliki → merge (multi-account).
+
+    persist=True zapisuje surowe bajty na dysk (``core.upload_store``), żeby po
+    restarcie aplikacja mogła wczytać plik sama. Odtworzenie z dysku wywołuje
+    tę funkcję z persist=False.
 
     Zwraca True, gdy raport jest dostępny.
     """
@@ -152,10 +159,42 @@ def process_uploads(
         st.session_state.parse_error = None
         if st.session_state.display_currency is None:
             st.session_state.display_currency = _default_display_currency(report)
+        if persist:
+            try:
+                save_uploads(
+                    uploaded_primary,
+                    uploaded_secondary,
+                    multi=uploaded_secondary is not None,
+                )
+            except OSError:
+                pass  # zapis na dysk nie może wywalić importu
         return True
     except ValueError as exc:
         st.session_state.parse_error = str(exc)
         return False
+
+
+def restore_last_upload() -> bool:
+    """Jednorazowo odtwarza ostatni upload z dysku, gdy brak raportu w sesji.
+
+    Zwraca True, gdy po próbie raport jest dostępny.
+    """
+    init_session_state()
+    if st.session_state.get("report") is not None:
+        return True
+    if st.session_state.get("_last_upload_restore_tried"):
+        return False
+    st.session_state["_last_upload_restore_tried"] = True
+
+    primary, secondary, multi = load_uploads()
+    if primary is None:
+        return False
+
+    if multi:
+        # Ustawiane przed utworzeniem checkboxa multi-account w sidebarze.
+        st.session_state["multi_account_enabled"] = True
+
+    return process_uploads(primary, secondary, persist=False)
 
 
 def get_report() -> XTBReport | None:

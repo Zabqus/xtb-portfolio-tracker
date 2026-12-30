@@ -40,6 +40,7 @@ xtb_portfolio_tracker/
 │   ├── allocation.py, rebalance.py, alerts.py, watchlist.py
 │   ├── snapshots.py, preferences.py, goals.py
 │   ├── paths.py                 # Katalog danych użytkownika (XTB_DATA_DIR)
+│   ├── upload_store.py          # Trwały zapis ostatniego pliku XTB
 │   ├── technicals.py, timing_score.py, cost_basis.py
 │   ├── timeline.py, transactions.py, closed_analysis.py
 │   ├── pdf_report.py, excel_export.py
@@ -54,6 +55,9 @@ xtb_portfolio_tracker/
 │   ├── consensus_charts.py, analyst_consensus.py, goals_charts.py
 │   ├── tax_charts.py            # IKE / IKZE vs taxable
 │   └── …
+├── jobs/                        # Zadania w tle (bez Streamlita)
+│   ├── snapshot_job.py          # Snapshot wartości portfela + konsensusów
+│   └── scheduler.py             # Pętla: snapshot raz dziennie
 ├── scripts/
 │   └── ci_smoke.py              # Import smoke test (CI)
 ├── assets/fonts/                # PDF font (downloaded on first report)
@@ -157,15 +161,41 @@ stack and paste `docker-compose.yml`), then **Deploy** — Dockge builds the ima
 locally and starts the container. Edit `TZ` in the compose file if needed.
 
 Open **http://SERVER_IP:8501**, upload the XTB export in the sidebar, and browse.
-The uploaded Excel file is kept in session memory (not on disk), so after a
-container restart just re-upload it; all preferences, watchlist, snapshots, tags
-and tax ledgers persist in `./appdata`.
+The last uploaded file is saved to `./appdata` and **auto-loaded after a restart**
+(clear it with **Zapomnij zapisany plik** in the sidebar); all preferences,
+watchlist, snapshots, tags and tax ledgers persist there too.
 
 To update: `git pull` then `docker compose up -d --build` (or **Update** in Dockge).
 
 > PDF export downloads a font on first use; if a report fails in the container,
 > it is usually the `kaleido` chart renderer missing a system library — Excel
 > export and all other features work regardless.
+
+### Background snapshots (automatic)
+
+The compose stacks run a second container (`scheduler`) from the same image that
+records a **daily snapshot without anyone opening the app** — portfolio value
+(`snapshots.json`) and analyst consensus (`consensus_snapshots.json`) — so the
+history fills in on its own.
+
+It relies on the saved upload above: the scheduler reads the last XTB file from
+`./appdata`, so you upload once in the UI and it keeps working. With no saved
+file it simply does nothing.
+
+Config (environment variables on the `scheduler` service):
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `SNAPSHOT_HOUR` | `22` | hour of day, 0–23, in the container `TZ` |
+| `SNAPSHOT_MINUTE` | `0` | minute, 0–59 |
+| `SNAPSHOT_CURRENCY` | account currency | snapshot currency, e.g. `PLN` |
+| `SNAPSHOT_RUN_AT_START` | `false` | also run once right after the container starts |
+
+Trigger a run manually (e.g. to test it):
+
+```bash
+docker compose exec scheduler python -m jobs.snapshot_job
+```
 
 ## Features
 
