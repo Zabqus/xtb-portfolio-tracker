@@ -25,9 +25,23 @@ from core.session import (
     init_session_state,
     process_uploads,
     remap_tickers_after_override,
+    restore_last_upload,
     set_display_currency,
 )
+from core.upload_store import clear_uploads, saved_upload_info
 from ui.theme import render_theme_selector
+
+
+def _format_saved_at(saved_at: str | None) -> str:
+    """ISO → czytelna data; w razie czego surowa wartość."""
+    if not saved_at:
+        return "—"
+    try:
+        from datetime import datetime
+
+        return datetime.fromisoformat(saved_at).strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return saved_at
 
 
 def _render_prefs_backup_panel() -> None:
@@ -133,6 +147,10 @@ def render_import_sidebar() -> bool:
         render_theme_selector()
         st.divider()
         st.header("Import z XTB")
+
+        # Po restarcie kontenera: wczytaj ostatni zapisany plik z dysku.
+        restore_last_upload()
+
         multi = st.checkbox(
             "Multi-account (np. PLN + EUR)",
             key="multi_account_enabled",
@@ -159,6 +177,20 @@ def render_import_sidebar() -> bool:
 
         if uploaded_1 is not None or uploaded_2 is not None:
             process_uploads(uploaded_1, uploaded_2)
+
+        # Status zapisanego pliku (gdy w uploaderze nie ma świeżego).
+        saved = saved_upload_info()
+        if saved is not None and uploaded_1 is None and uploaded_2 is None:
+            names = ", ".join(n for n in saved.get("names", []) if n) or "—"
+            st.caption(
+                f"💾 Wczytano zapisany plik: **{names}** "
+                f"(zapis: {_format_saved_at(saved.get('saved_at'))})"
+            )
+            if st.button("Zapomnij zapisany plik", use_container_width=True):
+                clear_uploads()
+                process_uploads(None, None)
+                st.session_state["_last_upload_restore_tried"] = False
+                st.rerun()
 
         if st.session_state.parse_error:
             st.error(f"Błąd importu: {st.session_state.parse_error}")
