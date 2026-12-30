@@ -5,12 +5,55 @@ from __future__ import annotations
 import pandas as pd
 
 import core.paths as paths
-from jobs.snapshot_job import _build_consensus_df, _resolve_currency, run
+import jobs.snapshot_job as snapshot_job
+from core.upload_store import StoredUpload, save_uploads
+from jobs.snapshot_job import _build_consensus_df, _build_report, _resolve_currency, run
 
 
 def test_run_without_upload_is_noop(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
     assert run() == {"ok": False, "reason": "no_upload"}
+
+
+def test_build_report_merges_all_accounts(tmp_path, monkeypatch):
+    # Trzy zapisane konta → parser woła się 3×, a merge dostaje 3 raporty.
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    save_uploads(
+        StoredUpload(b"pln", "pln.xlsx"),
+        StoredUpload(b"eur", "eur.xlsx"),
+        StoredUpload(b"usd", "usd.xlsx"),
+        multi=True,
+    )
+
+    monkeypatch.setattr(
+        snapshot_job, "parse_xtb_report", lambda uploaded, name: f"report:{name}"
+    )
+    captured = {}
+
+    def _fake_merge(reports):
+        captured["reports"] = list(reports)
+        return "MERGED"
+
+    monkeypatch.setattr(snapshot_job, "merge_reports", _fake_merge)
+
+    assert _build_report() == "MERGED"
+    assert captured["reports"] == ["report:pln.xlsx", "report:eur.xlsx", "report:usd.xlsx"]
+
+
+def test_build_report_single_account_skips_merge(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    save_uploads(StoredUpload(b"pln", "pln.xlsx"))
+
+    monkeypatch.setattr(
+        snapshot_job, "parse_xtb_report", lambda uploaded, name: f"report:{name}"
+    )
+
+    def _boom(reports):  # merge nie powinien się wołać dla jednego konta
+        raise AssertionError("merge_reports nie powinien być wywołany")
+
+    monkeypatch.setattr(snapshot_job, "merge_reports", _boom)
+
+    assert _build_report() == "report:pln.xlsx"
 
 
 def test_resolve_currency_env_override(monkeypatch):

@@ -1,13 +1,14 @@
-"""Trwały zapis ostatnio wgranego eksportu XTB.
+"""Trwały zapis ostatnio wgranych eksportów XTB (jedno lub wiele kont).
 
 Streamlit trzyma wgrany plik tylko w pamięci sesji — po restarcie kontenera
-trzeba go wgrywać od nowa. Tu zapisujemy surowe bajty uploadu do katalogu
+trzeba go wgrywać od nowa. Tu zapisujemy surowe bajty uploadów do katalogu
 danych (``XTB_DATA_DIR``/``last_upload``), żeby aplikacja mogła sama wczytać
-ostatni plik po starcie, a job w tle miał z czego liczyć snapshoty.
+ostatnie pliki po starcie, a job w tle miał z czego liczyć snapshoty.
 
-Plik(i) zapisujemy jako nienaruszone bajty + ``manifest.json`` z metadanymi.
-Manifest zapisywany jest na końcu — jeśli istnieje i daje się sparsować, bloby
-na pewno są już na dysku.
+Obsługujemy dowolną liczbę kont — bloby ``account{i}.bin`` + ``manifest.json``
+z metadanymi. Manifest zapisywany jest na końcu — jeśli istnieje i daje się
+sparsować, bloby na pewno są już na dysku. Odczyt idzie po kolejności wpisów w
+manifeście, więc rozumie też stary format (sloty ``primary``/``secondary``).
 """
 
 from __future__ import annotations
@@ -21,7 +22,6 @@ from typing import Any
 from core.paths import data_path
 
 MANIFEST_NAME = "manifest.json"
-_SLOTS = ("primary", "secondary")
 
 
 class StoredUpload(io.BytesIO):
@@ -47,22 +47,26 @@ def _read_bytes(uploaded) -> bytes:
     return bytes(uploaded.read())
 
 
-def save_uploads(primary, secondary=None, *, multi: bool = False) -> None:
-    """Zapisuje jeden lub dwa pliki uploadu wraz z manifestem.
+def save_uploads(*uploads, multi: bool = False) -> None:
+    """Zapisuje dowolną liczbę plików uploadu wraz z manifestem.
 
-    Gdy oba są ``None`` — czyści zapisany stan.
+    ``None`` w liście jest pomijany; gdy nie zostaje żaden plik — czyści
+    zapisany stan.
     """
-    if primary is None and secondary is None:
+    present = [u for u in uploads if u is not None]
+    if not present:
         clear_uploads()
         return
 
     directory = _dir()
+    # Czyścimy katalog, by nie zostawały osierocone bloby po poprzednim zapisie
+    # (np. gdy wcześniej było więcej kont niż teraz).
+    shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir(parents=True, exist_ok=True)
 
     files_meta: list[dict[str, Any]] = []
-    for slot, uploaded in zip(_SLOTS, (primary, secondary)):
-        if uploaded is None:
-            continue
+    for idx, uploaded in enumerate(present):
+        slot = f"account{idx}"
         blob_name = f"{slot}.bin"
         (directory / blob_name).write_bytes(_read_bytes(uploaded))
         files_meta.append(
@@ -117,22 +121,22 @@ def saved_upload_info() -> dict | None:
     }
 
 
-def load_uploads() -> tuple[StoredUpload | None, StoredUpload | None, bool]:
-    """Odtwarza zapisany upload.
+def load_uploads() -> tuple[list[StoredUpload], bool]:
+    """Odtwarza zapisane uploady.
 
-    Zwraca ``(primary, secondary, multi)``; ``(None, None, False)`` gdy brak
-    lub plik uszkodzony.
+    Zwraca ``(uploady, multi)`` — listę w kolejności z manifestu (rozumie też
+    stary format z ``primary``/``secondary``). ``([], False)`` gdy brak lub plik
+    uszkodzony.
     """
     manifest = _load_manifest()
     if manifest is None:
-        return None, None, False
+        return [], False
 
     directory = _dir()
-    restored: dict[str, StoredUpload] = {}
-    for meta in manifest.get("files", []):
-        slot = meta.get("slot")
+    restored: list[StoredUpload] = []
+    for idx, meta in enumerate(manifest.get("files", [])):
         stored = meta.get("stored")
-        if slot not in _SLOTS or not stored:
+        if not stored:
             continue
         blob = directory / stored
         if not blob.exists():
@@ -141,11 +145,12 @@ def load_uploads() -> tuple[StoredUpload | None, StoredUpload | None, bool]:
             data = blob.read_bytes()
         except OSError:
             continue
-        restored[slot] = StoredUpload(data, str(meta.get("name") or f"{slot}.xlsx"))
+        name = str(meta.get("name") or f"account{idx}.xlsx")
+        restored.append(StoredUpload(data, name))
 
     if not restored:
-        return None, None, False
-    return restored.get("primary"), restored.get("secondary"), bool(manifest.get("multi", False))
+        return [], False
+    return restored, bool(manifest.get("multi", False))
 
 
 def clear_uploads() -> None:

@@ -58,15 +58,6 @@ def _file_signature(uploaded_file) -> str:
     return f"{uploaded_file.name}:{len(data)}:{digest}"
 
 
-def _combined_signature(file1, file2) -> str:
-    parts = []
-    if file1 is not None:
-        parts.append(_file_signature(file1))
-    if file2 is not None:
-        parts.append(_file_signature(file2))
-    return "|".join(parts) if parts else ""
-
-
 def _clear_report_cache() -> None:
     st.session_state.report = None
     st.session_state.analyzed_open = None
@@ -90,33 +81,37 @@ def _default_display_currency(report: XTBReport) -> str:
 
 def process_upload(uploaded_file) -> bool:
     """Parsuje jeden plik (kompatybilność wsteczna)."""
-    return process_uploads(uploaded_file, None)
+    return process_uploads(uploaded_file)
 
 
-def process_uploads(
-    uploaded_primary,
-    uploaded_secondary=None,
-    *,
-    persist: bool = True,
-) -> bool:
+def _combined_signature_many(uploaded_files) -> str:
+    parts = [_file_signature(f) for f in uploaded_files if f is not None]
+    return "|".join(parts) if parts else ""
+
+
+def process_uploads(*uploaded_files, persist: bool = True) -> bool:
     """
-    Parsuje jeden lub dwa eksporty XTB. Dwa pliki → merge (multi-account).
+    Parsuje jeden lub wiele eksportów XTB. Dwa lub więcej plików → merge
+    (multi-account); ``None`` w liście jest pomijany.
 
     persist=True zapisuje surowe bajty na dysk (``core.upload_store``), żeby po
-    restarcie aplikacja mogła wczytać plik sama. Odtworzenie z dysku wywołuje
+    restarcie aplikacja mogła wczytać pliki sama. Odtworzenie z dysku wywołuje
     tę funkcję z persist=False.
 
     Zwraca True, gdy raport jest dostępny.
     """
     init_session_state()
 
-    if uploaded_primary is None and uploaded_secondary is None:
+    present = [f for f in uploaded_files if f is not None]
+    multi_requested = len(uploaded_files) > 1
+
+    if not present:
         st.session_state.file_signature = None
         _clear_report_cache()
         st.session_state.parse_error = None
         return False
 
-    signature = _combined_signature(uploaded_primary, uploaded_secondary)
+    signature = _combined_signature_many(present)
     if signature == st.session_state.file_signature and st.session_state.report is not None:
         return st.session_state.parse_error is None
 
@@ -126,20 +121,20 @@ def process_uploads(
     reports: list[XTBReport] = []
     errors: list[str] = []
 
-    for label, uploaded in (("konto 1", uploaded_primary), ("konto 2", uploaded_secondary)):
-        if uploaded is None:
-            continue
+    for idx, uploaded in enumerate(present, start=1):
+        label = f"konto {idx}"
         try:
             uploaded.seek(0)
             reports.append(parse_xtb_report(uploaded, uploaded.name))
         except (ValueError, pd.errors.ParserError) as exc:
             errors.append(f"{label} ({uploaded.name}): {exc}")
 
-    if uploaded_secondary is not None and len(reports) < 2:
+    # Tryb multi: wymagamy ≥2 poprawnych raportów, by faktycznie połączyć konta.
+    if multi_requested and len(reports) < 2:
         if errors:
             st.session_state.parse_error = "; ".join(errors)
         else:
-            st.session_state.parse_error = "Wgraj oba pliki, aby połączyć konta PLN + EUR."
+            st.session_state.parse_error = "Wgraj co najmniej dwa pliki, aby połączyć konta."
         return False
 
     if not reports:
@@ -161,11 +156,7 @@ def process_uploads(
             st.session_state.display_currency = _default_display_currency(report)
         if persist:
             try:
-                save_uploads(
-                    uploaded_primary,
-                    uploaded_secondary,
-                    multi=uploaded_secondary is not None,
-                )
+                save_uploads(*present, multi=len(present) > 1)
             except OSError:
                 pass  # zapis na dysk nie może wywalić importu
         return True
@@ -186,15 +177,16 @@ def restore_last_upload() -> bool:
         return False
     st.session_state["_last_upload_restore_tried"] = True
 
-    primary, secondary, multi = load_uploads()
-    if primary is None:
+    uploads, multi = load_uploads()
+    if not uploads:
         return False
 
     if multi:
-        # Ustawiane przed utworzeniem checkboxa multi-account w sidebarze.
+        # Ustawiane przed utworzeniem widżetów multi-account w sidebarze.
         st.session_state["multi_account_enabled"] = True
+        st.session_state["multi_account_count"] = len(uploads)
 
-    return process_uploads(primary, secondary, persist=False)
+    return process_uploads(*uploads, persist=False)
 
 
 def get_report() -> XTBReport | None:

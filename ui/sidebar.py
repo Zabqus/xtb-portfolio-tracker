@@ -31,6 +31,9 @@ from core.session import (
 from core.upload_store import clear_uploads, saved_upload_info
 from ui.theme import render_theme_selector
 
+MIN_MULTI_ACCOUNTS = 2
+MAX_MULTI_ACCOUNTS = 6
+
 
 def _format_saved_at(saved_at: str | None) -> str:
     """ISO → czytelna data; w razie czego surowa wartość."""
@@ -152,35 +155,50 @@ def render_import_sidebar() -> bool:
         restore_last_upload()
 
         multi = st.checkbox(
-            "Multi-account (np. PLN + EUR)",
+            "Multi-account (np. PLN + EUR + USD)",
             key="multi_account_enabled",
-            help="Wgraj dwa eksporty — jeden widok całego majątku.",
+            help="Wgraj kilka eksportów — jeden widok całego majątku.",
         )
 
-        uploaded_1 = st.file_uploader(
-            "Eksport — konto 1" if multi else "Wgraj eksport z XTB (Excel lub CSV)",
-            type=["csv", "xlsx", "xls"],
-            key="xtb_file_uploader_1",
-        )
-        uploaded_2 = None
         if multi:
-            uploaded_2 = st.file_uploader(
-                "Eksport — konto 2",
-                type=["csv", "xlsx", "xls"],
-                key="xtb_file_uploader_2",
+            account_count = st.number_input(
+                "Liczba kont",
+                min_value=MIN_MULTI_ACCOUNTS,
+                max_value=MAX_MULTI_ACCOUNTS,
+                step=1,
+                key="multi_account_count",
+                help="Ile eksportów chcesz połączyć (możesz zmienić w każdej chwili).",
             )
+            uploads = []
+            for i in range(1, int(account_count) + 1):
+                uploads.append(
+                    st.file_uploader(
+                        f"Eksport — konto {i}",
+                        type=["csv", "xlsx", "xls"],
+                        key=f"xtb_file_uploader_{i}",
+                    )
+                )
+        else:
+            uploads = [
+                st.file_uploader(
+                    "Wgraj eksport z XTB (Excel lub CSV)",
+                    type=["csv", "xlsx", "xls"],
+                    key="xtb_file_uploader_1",
+                )
+            ]
 
         st.caption(
             "Natywny Excel (Cash Operations + Closed Positions) "
             "lub uproszczony CSV."
         )
 
-        if uploaded_1 is not None or uploaded_2 is not None:
-            process_uploads(uploaded_1, uploaded_2)
+        present = [u for u in uploads if u is not None]
+        if present:
+            process_uploads(*present)
 
-        # Status zapisanego pliku (gdy w uploaderze nie ma świeżego).
+        # Status zapisanego pliku (gdy w uploaderach nie ma świeżego).
         saved = saved_upload_info()
-        if saved is not None and uploaded_1 is None and uploaded_2 is None:
+        if saved is not None and not present:
             names = ", ".join(n for n in saved.get("names", []) if n) or "—"
             st.caption(
                 f"💾 Wczytano zapisany plik: **{names}** "
@@ -188,7 +206,7 @@ def render_import_sidebar() -> bool:
             )
             if st.button("Zapomnij zapisany plik", use_container_width=True):
                 clear_uploads()
-                process_uploads(None, None)
+                process_uploads()
                 st.session_state["_last_upload_restore_tried"] = False
                 st.rerun()
 
