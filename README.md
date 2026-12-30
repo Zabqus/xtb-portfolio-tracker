@@ -59,8 +59,10 @@ xtb_portfolio_tracker/
 ├── assets/fonts/                # PDF font (downloaded on first report)
 ├── .streamlit/config.toml       # Streamlit theme
 ├── .github/workflows/ci.yml     # GitHub Actions (Python 3.11 / 3.12)
+├── .github/workflows/docker-image.yml  # Build + push obrazu do GHCR
 ├── Dockerfile                   # Obraz produkcyjny (Streamlit)
-├── docker-compose.yml           # Stack dla Dockge / docker compose
+├── docker-compose.yml           # Stack dla Dockge (build ze źródeł)
+├── docker-compose.ghcr.yml      # Stack dla Dockge (gotowy obraz z GHCR)
 ├── .dockerignore
 └── requirements.txt
 ```
@@ -94,7 +96,55 @@ in the container) and mounted to `./appdata` next to the stack, so it survives
 restarts and image rebuilds. Without that env var the app behaves exactly as
 before and writes next to the code.
 
-**Build and run with Docker Compose:**
+### Option B — prebuilt image from GHCR (recommended, deploy anywhere)
+
+A GitHub Actions workflow (`.github/workflows/docker-image.yml`) builds the image
+on every push to `main` (and on `v*` tags) and publishes it to the GitHub
+Container Registry. Each machine then only **pulls** the ready image — no build,
+no source checkout — so it is reproducible and easy to roll back.
+
+**In Dockge:** create a new stack (**+ Compose**), paste the contents of
+`docker-compose.ghcr.yml`, then **Deploy**. That compose uses the prebuilt image:
+
+```yaml
+image: ghcr.io/zabqus/xtb-portfolio-tracker:latest
+```
+
+**Rollback:** replace `:latest` with a specific tag (e.g. `:sha-abc1234` or
+`:v1.0.0`) and redeploy.
+
+**Private package?** The GHCR package is private by default after the first
+build. Either flip it to **public** in the package settings on GitHub (then no
+login is needed), or log in once on the server with a Personal Access Token
+(scope `read:packages`):
+
+```bash
+echo "YOUR_PAT" | docker login ghcr.io -u YOUR_GITHUB_USER --password-stdin
+```
+
+To update: push to `main` (CI rebuilds `:latest`), then **Update** in Dockge
+(or `docker compose -f docker-compose.ghcr.yml pull && ... up -d`).
+
+**Tagging a release (pinned, stable image):** `:latest` moves with every push.
+For a fixed image you can always roll back to, cut a version tag — the workflow
+then also publishes `:v1.0.0` and `:1.0`:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Then pin that tag in `docker-compose.ghcr.yml`:
+
+```yaml
+image: ghcr.io/zabqus/xtb-portfolio-tracker:v1.0.0
+```
+
+Now redeploys are reproducible, and rolling back is just changing the tag to a
+previous release and redeploying. Bump versions with [semver](https://semver.org/):
+`v1.0.1` (fix), `v1.1.0` (feature), `v2.0.0` (breaking).
+
+### Option A — build from source on the server
 
 ```bash
 git clone https://github.com/Zabqus/xtb-portfolio-tracker.git
